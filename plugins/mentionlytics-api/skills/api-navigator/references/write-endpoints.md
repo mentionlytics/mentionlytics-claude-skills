@@ -292,7 +292,7 @@ For Keyword and Location trackers. On create, `main_keyword` and one `sources` c
 | Field | Type | Rules and errors |
 | :--- | :--- | :--- |
 | `main_keyword` | string | 3–99 characters (`422 keyword_too_short` / `keyword_too_long`). Separate alternatives with `\|` to track them in one tracker, such as `acme \| acme corp` (`403 main_keyword_or_not_available` when the plan doesn't include it). `422 keyword_not_allowed`: this keyword can't be tracked; contact support |
-| `boolean_query` | string, up to 4000 | See below |
+| `boolean_query` | string, up to 2000 | See below |
 | `custom_hashtag_search` | string | One hashtag, such as `#acme`, searched for on hashtag-based sources instead of the main keyword. Anything else is a `400` |
 | `included_keywords` | string, up to 4000 | Comma-separated keywords that must also appear: all of them, unless `options.included_keywords_or` is `true`. `422 keyword_not_allowed` |
 | `excluded_keywords` | string, up to 4000 | Comma-separated keywords that disqualify a mention |
