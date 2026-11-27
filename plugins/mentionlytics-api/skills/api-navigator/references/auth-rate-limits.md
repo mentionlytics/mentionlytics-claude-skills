@@ -79,7 +79,7 @@ A `401` from the refresh endpoint means the stored refresh token can't be used a
 
 Limits apply **per account**: every token issued for the account draws on the same counters.
 
-### Reads (`GET`, and `POST /v2/topics/clustering`)
+### Reads (`GET`, and `POST /v2/mentions/clustering`)
 
 Starting a topics clustering is a `POST` but counts toward these limits, not the write limits.
 
@@ -216,7 +216,7 @@ It retries only `401` (once, after a refresh) and `429`. A request that times ou
 <a name="caching"></a>
 ## Caching and coalescing
 
-- **What is cached:** read (`GET`) responses with status `200`, for **30 seconds**, except `GET /v2/topics/clustering/{uuid}`, which is never cached or coalesced, so that each poll gets the current status. Writes and `POST /v2/topics/clustering` are never cached or coalesced either.
+- **What is cached:** read (`GET`) responses with status `200`, for **30 seconds**, except `GET /v2/mentions/clustering/{uuid}`, which is never cached or coalesced, so that each poll gets the current status. Writes and `POST /v2/mentions/clustering` are never cached or coalesced either.
 - **Cache key:** the account and user, the method, and the URL with its query parameters. Any change to the query is a new request.
 - **Headers:** `Cache-Control: max-age=N` means the response came from the cache, with `N` seconds left; `Cache-Control: no-cache` means it was freshly generated.
 - **Coalescing:** identical reads that arrive while the first one is still running wait for it and share its response, marked `X-Cache: COALESCED`. If the first one fails, each of them runs on its own.

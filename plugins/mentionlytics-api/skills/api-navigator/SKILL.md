@@ -5,7 +5,7 @@ description: Query and manage a Mentionlytics account through the Mentionlytics 
 
 # Mentionlytics API Navigator
 
-Operational guide for the Mentionlytics API v2 (documentation version 2.1.25): reading mentions, analytics and AI Visibility answers, clustering mentions into topics, and managing trackers and tracker groups.
+Operational guide for the Mentionlytics API v2 (documentation version 2.1.27): reading mentions, analytics and AI Visibility answers, clustering mentions into topics, and managing trackers and tracker groups.
 
 ## Base Configuration
 
@@ -52,8 +52,8 @@ Map user intent to the endpoint, then read the reference file before building an
 | Brand visibility and share of voice in AI answers | `GET` | `/v2/answers/brand-overview` | `answers.md` |
 | Pages AI answers cite most, with their analysis | `GET` | `/v2/answers/citation-overview` | `answers.md` |
 | Analysis of the pages an AI answer cites | `GET` | `/v2/answers/citation-analysis/{id}` | `answers.md` |
-| Group mentions into topics with AI summaries (start) | `POST` | `/v2/topics/clustering` | `topics.md` |
-| Status and topics of a clustering | `GET` | `/v2/topics/clustering/{uuid}` | `topics.md` |
+| Group mentions into topics with AI summaries (start) | `POST` | `/v2/mentions/clustering` | `topics.md` |
+| Status and topics of a clustering | `GET` | `/v2/mentions/clustering/{uuid}` | `topics.md` |
 | List tracker groups | `GET` | `/v2/tracker-groups/list` | `endpoints.md` |
 | List trackers (keyword, profile, location, prompt) | `GET` | `/v2/trackers/list` | `endpoints.md` |
 | Plan limits and current usage | `GET` | `/v2/account/usage` | `endpoints.md` |
@@ -96,11 +96,11 @@ Map user intent to the endpoint, then read the reference file before building an
 | `top/summary/daily` | one list | `limit` 1–100 (default 2) |
 | `tracker-groups/list`, `trackers/list` | page | `page` ≥ 1 (default 1), `limit` 1–100 (default 10) |
 
-Cursor paging: send each response's `results_after` back as `results_after`, and stop when a page holds fewer items than `per_page`. The cursor follows publication time, so page through complete exports with the default `ordering=time`; use the other orderings for a single top-N page. `brand-overview`, `stats`, `audience-demographics`, `citation-analysis`, `topics/clustering` (up to 100 topics in one response) and `account/usage` are not paged.
+Cursor paging: send each response's `results_after` back as `results_after`, and stop when a page holds fewer items than `per_page`. The cursor follows publication time, so page through complete exports with the default `ordering=time`; use the other orderings for a single top-N page. `brand-overview`, `stats`, `audience-demographics`, `citation-analysis`, `mentions/clustering` (up to 100 topics in one response) and `account/usage` are not paged.
 
 ## Topics Clustering (beta)
 
-- `POST /v2/topics/clustering` takes the mention filters and the clustering options in the **query string**, with no body, and answers `202` at once with a `uuid`. Then poll `GET /v2/topics/clustering/{uuid}` every 10 to 15 seconds until `status` is `completed` (the topics are in `clusters`) or `failed`.
+- `POST /v2/mentions/clustering` takes the mention filters and the clustering options in the **query string**, with no body, and answers `202` at once with a `uuid`. Then poll `GET /v2/mentions/clustering/{uuid}` every 10 to 15 seconds until `status` is `completed` (the topics are in `clusters`) or `failed`.
 - **One at a time:** an account can have one pending clustering started through the API. Another `POST` answers `409 clustering_pending`; poll the `uuid` in that response when there is one, rather than starting again. A clustering that hasn't finished after 30 minutes is `failed`.
 - Only the user who started a clustering can read it; anyone else gets `404 clustering_not_found`.
 - Read a topic's mentions with `GET /v2/mentions?mention_ids=…`, sending the clustering's filters too.
@@ -125,7 +125,7 @@ Limits are **per account**: every token of the account shares the same counters.
 
 | Requests | Burst | Sustained | Daily |
 | :--- | :--- | :--- | :--- |
-| Reads (`GET`, and `POST /v2/topics/clustering`) | 5 per second | 100 per 60 seconds | — |
+| Reads (`GET`, and `POST /v2/mentions/clustering`) | 5 per second | 100 per 60 seconds | — |
 | Writes (`POST`, `PUT`, `DELETE` on trackers and tracker groups) | 2 per 5 seconds | 10 per 60 seconds | 100 per day |
 
 The write limits above are those of a plan that allows up to 25 trackers; a larger plan gets proportionally higher write limits, up to 20 times. They follow the plan, not the trackers in use. Read the headers rather than hardcoding numbers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix seconds). They report the sustained limit, except on a burst or daily `429`. Write responses, successes and errors, also carry the daily figures: `X-RateLimit-Daily-Limit`, `X-RateLimit-Daily-Remaining` and `X-RateLimit-Daily-Reset` (Unix seconds); check `X-RateLimit-Daily-Remaining` during bulk jobs.
@@ -136,7 +136,7 @@ The write limits above are those of a plan that allows up to 25 trackers; a larg
 | `daily_write_limit_exceeded` | The day's writes are used up | Stop writing; `Retry-After` gives the seconds until the reset |
 | `keyword_edit_limit_reached` | `existing_mentions: "delete"` used too often on this tracker today | Retry tomorrow, or keep the existing mentions |
 
-Successful `GET` responses are cached for **30 seconds** per user and identical request (method, URL and query), except `GET /v2/topics/clustering/{uuid}`, which is never cached. `Cache-Control: max-age=N` marks a cached response, `no-cache` a fresh one, and `X-Cache: COALESCED` a response shared with an identical read that was already running. Cached responses still count toward the limits, so don't poll the same request more often than every 30 seconds. Writes are never cached.
+Successful `GET` responses are cached for **30 seconds** per user and identical request (method, URL and query), except `GET /v2/mentions/clustering/{uuid}`, which is never cached. `Cache-Control: max-age=N` marks a cached response, `no-cache` a fresh one, and `X-Cache: COALESCED` a response shared with an identical read that was already running. Cached responses still count toward the limits, so don't poll the same request more often than every 30 seconds. Writes are never cached.
 
 Full details, retry code and error shapes: `references/auth-rate-limits.md`.
 

@@ -6,7 +6,7 @@ Teach Claude how to work with the [Mentionlytics API](https://www.mentionlytics.
 
 | Skill | Purpose |
 | :--- | :--- |
-| `api-navigator` | Operational guide for the Mentionlytics API v2 (documentation version 2.1.25): endpoint routing, parameters and response fields, AI Visibility answers and citations, topics clustering, tracker and tracker group writes, channel and category tokens, token refresh, rate limits, caching and errors. |
+| `api-navigator` | Operational guide for the Mentionlytics API v2 (documentation version 2.1.27): endpoint routing, parameters and response fields, AI Visibility answers and citations, topics clustering, tracker and tracker group writes, channel and category tokens, token refresh, rate limits, caching and errors. |
 
 ## Setup
 
@@ -52,6 +52,11 @@ skills/api-navigator/
     ├── channels-categories.md      # Channel IDs and category tokens
     └── auth-rate-limits.md         # Token refresh, rate limits, retries, caching
 ```
+
+## What's new in 2.1.2
+
+- Covers API v2 documentation version 2.1.27.
+- Updated: topics clustering is now `POST /v2/mentions/clustering` and `GET /v2/mentions/clustering/{uuid}`. The old `/v2/topics/clustering` paths answer `404`.
 
 ## What's new in 2.1.1
 

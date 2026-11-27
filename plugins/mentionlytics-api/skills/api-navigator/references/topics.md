@@ -3,19 +3,20 @@
 Topics clustering groups the mentions that match the filters into topics: mentions that are about the same thing, each topic with an AI summary.
 
 - Both endpoints are **beta** and need `Authorization: Bearer <token>`.
+- Until API documentation version 2.1.27 they were `POST /v2/topics/clustering` and `GET /v2/topics/clustering/{uuid}`. Those paths answer `404` now; a clustering started on them can be read with its `uuid` on `GET /v2/mentions/clustering/{uuid}`.
 - They need topics clustering on the account. Without it they answer `403` with `"error": "topic_clustering_not_available"`.
-- Neither needs write access. `POST /v2/topics/clustering` counts toward the **read** limits, not the write limits.
-- `GET /v2/topics/clustering/{uuid}` is never cached, so each poll returns the current status.
+- Neither needs write access. `POST /v2/mentions/clustering` counts toward the **read** limits, not the write limits.
+- `GET /v2/mentions/clustering/{uuid}` is never cached, so each poll returns the current status.
 
 | Method | Endpoint | What it does |
 | :--- | :--- | :--- |
-| `POST` | `/v2/topics/clustering` | Start a clustering; answers `202` at once with its `uuid` |
-| `GET` | `/v2/topics/clustering/{uuid}` | Its `status`, and its topics once it is `completed` |
+| `POST` | `/v2/mentions/clustering` | Start a clustering; answers `202` at once with its `uuid` |
+| `GET` | `/v2/mentions/clustering/{uuid}` | Its `status`, and its topics once it is `completed` |
 
 ## Contents
 1. [How a clustering runs](#flow)
-2. [POST /v2/topics/clustering](#start)
-3. [GET /v2/topics/clustering/{uuid}](#get)
+2. [POST /v2/mentions/clustering](#start)
+3. [GET /v2/mentions/clustering/{uuid}](#get)
 4. [Reading the mentions of a topic](#mentions)
 5. [Polling example](#example)
 6. [Error responses](#errors)
@@ -27,8 +28,8 @@ Topics clustering groups the mentions that match the filters into topics: mentio
 
 A clustering takes minutes, so it runs in the background:
 
-1. `POST /v2/topics/clustering` with the filters in the query string. It answers `202` with `{uuid, status: "pending", created_at, timeout_at}`.
-2. `GET /v2/topics/clustering/{uuid}` every **10 to 15 seconds** while `status` is `pending`, until `timeout_at` at the latest.
+1. `POST /v2/mentions/clustering` with the filters in the query string. It answers `202` with `{uuid, status: "pending", created_at, timeout_at}`.
+2. `GET /v2/mentions/clustering/{uuid}` every **10 to 15 seconds** while `status` is `pending`, until `timeout_at` at the latest.
 3. Stop on `completed` (the topics are in `clusters`) or `failed` (`error` says why; start a new one).
 
 Rules:
@@ -37,7 +38,7 @@ Rules:
 - **Only its user can read it.** The user whose token started a clustering is the only one who can read it; anyone else gets `404 clustering_not_found`.
 
 <a name="start"></a>
-## POST /v2/topics/clustering
+## POST /v2/mentions/clustering
 
 All parameters go in the **query string**. The request takes **no body**; a body answers `400`.
 
@@ -53,7 +54,7 @@ All parameters go in the **query string**. The request takes **no body**; a body
 **Filters:** the mention filters of `/v2/mentions`, with the same values and defaults (see `endpoints.md`): `channels`, `categories`, `contentType`, `sentiment`, `emotion`, `country`, `language`, `relevance` (default `normal`), `startDate`, `endDate` (default the last 7 days), `trackers` (default `brandmonitoring`) and `trackerGroups`. `preset`, `fields` and `mention_ids` are not accepted.
 
 ```bash
-curl -X POST "https://api.mentionlytics.com/v2/topics/clustering?startDate=20261101&endDate=20261124&trackers=brandmonitoring&grouping=balanced&summaryLanguage=en" \
+curl -X POST "https://api.mentionlytics.com/v2/mentions/clustering?startDate=20261101&endDate=20261124&trackers=brandmonitoring&grouping=balanced&summaryLanguage=en" \
   -H "Authorization: Bearer $MENTIONLYTICS_API_TOKEN"
 ```
 
@@ -71,13 +72,13 @@ curl -X POST "https://api.mentionlytics.com/v2/topics/clustering?startDate=20261
 A clustering makes up to **100 topics**. A mention that isn't close enough to others belongs to no topic, so the topics need not add up to every matching mention.
 
 <a name="get"></a>
-## GET /v2/topics/clustering/{uuid}
+## GET /v2/mentions/clustering/{uuid}
 
 - `{uuid}` is the `uuid` the `POST` returned. One that isn't a UUID answers `400`.
 - `fields` *(string)*: comma-separated fields of each topic, all by default. Dotted names select nested fields: `description,total.mentions,tracker_totals`.
 
 ```bash
-curl "https://api.mentionlytics.com/v2/topics/clustering/3f0c9a52-7d1e-4b8a-9c36-5e2f1a7b8d40" \
+curl "https://api.mentionlytics.com/v2/mentions/clustering/3f0c9a52-7d1e-4b8a-9c36-5e2f1a7b8d40" \
   -H "Authorization: Bearer $MENTIONLYTICS_API_TOKEN"
 ```
 
@@ -140,7 +141,7 @@ import time
 
 
 def run_clustering(client, params):
-    resp = client.request("POST", "/v2/topics/clustering", params=params)
+    resp = client.request("POST", "/v2/mentions/clustering", params=params)
     if resp.status_code == 409:
         pending = resp.json()
         if "uuid" not in pending:  # another user of the account started it
@@ -154,7 +155,7 @@ def run_clustering(client, params):
 
     while True:
         time.sleep(12)
-        resp = client.request("GET", f"/v2/topics/clustering/{uuid}")
+        resp = client.request("GET", f"/v2/mentions/clustering/{uuid}")
         resp.raise_for_status()
         body = resp.json()
         if body["status"] == "completed":
