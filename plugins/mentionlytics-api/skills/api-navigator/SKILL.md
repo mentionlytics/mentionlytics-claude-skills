@@ -1,11 +1,11 @@
 ---
 name: api-navigator
-description: Query and manage a Mentionlytics account through the Mentionlytics API (v2) - mentions with sentiment, emotion, entities, translations and video analysis; top mentioners, keywords, countries and languages; AI daily summaries; analytics stats (EMV, MQI); audience demographics; AI Visibility answers, brand overview, citation overview and citation analysis; topics clustering of mentions with AI summaries; tracker and tracker group lists; account usage; and creating, updating, pausing and deleting trackers and tracker groups. This skill should be used whenever the user wants to work with the Mentionlytics API, pull brand monitoring or AI visibility data programmatically, manage trackers through the API, build a script or integration against api.mentionlytics.com, or asks about Mentionlytics endpoints, tokens, rate limits or errors.
+description: Query and manage a Mentionlytics account through the Mentionlytics API (v2) - mentions with sentiment, emotion, entities, translations and video analysis; top mentioners, keywords, countries and languages; AI daily summaries; analytics stats (EMV, MQI); audience demographics; AI demographics of mention authors (entity type, gender, age, occupation, interests); AI Visibility answers, brand overview, citation overview and citation analysis; topics clustering of mentions with AI summaries; tracker and tracker group lists; account usage; and creating, updating, pausing and deleting trackers and tracker groups. This skill should be used whenever the user wants to work with the Mentionlytics API, pull brand monitoring or AI visibility data programmatically, manage trackers through the API, build a script or integration against api.mentionlytics.com, or asks about Mentionlytics endpoints, tokens, rate limits or errors.
 ---
 
 # Mentionlytics API Navigator
 
-Operational guide for the Mentionlytics API v2 (documentation version 2.1.27): reading mentions, analytics and AI Visibility answers, clustering mentions into topics, and managing trackers and tracker groups.
+Operational guide for the Mentionlytics API v2 (documentation version 2.1.28): reading mentions, analytics and AI Visibility answers, clustering mentions into topics, and managing trackers and tracker groups.
 
 ## Base Configuration
 
@@ -48,6 +48,7 @@ Map user intent to the endpoint, then read the reference file before building an
 | AI daily summaries of mention clusters | `GET` | `/v2/mentions/top/summary/daily` | `endpoints.md` |
 | Totals: mentions, reach, engagement, sentiment, EMV, MQI | `GET` | `/v2/mentions/stats` | `endpoints.md` |
 | Age/gender of owned Facebook/Instagram audiences | `GET` | `/v2/mentions/audience-demographics` | `endpoints.md` |
+| Who the mention authors are: entity type, gender, age, occupation, interests | `GET` | `/v2/mentions/ai-demographics` | `endpoints.md` |
 | AI Visibility answers (ChatGPT, Gemini, Perplexity, …) | `GET` | `/v2/answers` | `answers.md` |
 | Brand visibility and share of voice in AI answers | `GET` | `/v2/answers/brand-overview` | `answers.md` |
 | Pages AI answers cite most, with their analysis | `GET` | `/v2/answers/citation-overview` | `answers.md` |
@@ -64,7 +65,7 @@ Map user intent to the endpoint, then read the reference file before building an
 | Change, move, pause or resume a tracker | `PUT` | `/v2/trackers/update/{id}` | `write-endpoints.md` |
 | Delete a tracker | `DELETE` | `/v2/trackers/delete/{id}` | `write-endpoints.md` |
 
-`GET /v2/answers/brand-overview`, `GET /v2/answers/citation-overview`, `GET /v2/answers/citation-analysis/{id}`, the two topics clustering endpoints and the six write endpoints are **beta**. `GET /v2/answers` is not.
+`GET /v2/mentions/ai-demographics` is **alpha**: an early version whose parameters and response can change, or which can be removed, without notice. `GET /v2/answers/brand-overview`, `GET /v2/answers/citation-overview`, `GET /v2/answers/citation-analysis/{id}`, the two topics clustering endpoints and the six write endpoints are **beta**. `GET /v2/answers` is not.
 
 ## Core Parameter Rules
 
@@ -81,7 +82,7 @@ Map user intent to the endpoint, then read the reference file before building an
 
   `engagement` counts likes, shares, comments and views, except X/Twitter views; `engagement_nv` leaves views out.
 - **Channels and categories:** look up IDs and tokens in `references/channels-categories.md` whenever the user filters by platform. AI Visibility answers never come back from the mention endpoints; use `/v2/answers`.
-- **Fields** (`fields`, comma-separated) trims any response. Dotted names select nested fields (`profile.name`, `metrics.engagement`); lists such as `translations`, `brands`, `citations` and `breakdown` are selected whole. On `/v2/mentions` without `fields`, send `extendedFields=false` to leave out the full text of web pages (`body`) on large exports, or `extendedFields=true` if the script needs `body`.
+- **Fields** (`fields`, comma-separated) trims any response. Dotted names select nested fields (`profile.name`, `metrics.engagement`); lists such as `translations`, `brands`, `citations` and `breakdown` are selected whole. `/v2/mentions/ai-demographics` refuses `fields` (`400`); its `demographics` picks what it returns. On `/v2/mentions` without `fields`, send `extendedFields=false` to leave out the full text of web pages (`body`) on large exports, or `extendedFields=true` if the script needs `body`.
 - **Missing values:** a field with no value is left out of the response; treat a missing count as 0.
 
 ## Paging
@@ -96,7 +97,7 @@ Map user intent to the endpoint, then read the reference file before building an
 | `top/summary/daily` | one list | `limit` 1–100 (default 2) |
 | `tracker-groups/list`, `trackers/list` | page | `page` ≥ 1 (default 1), `limit` 1–100 (default 10) |
 
-Cursor paging: send each response's `results_after` back as `results_after`, and stop when a page holds fewer items than `per_page`. The cursor follows publication time, so page through complete exports with the default `ordering=time`; use the other orderings for a single top-N page. `brand-overview`, `stats`, `audience-demographics`, `citation-analysis`, `mentions/clustering` (up to 100 topics in one response) and `account/usage` are not paged.
+Cursor paging: send each response's `results_after` back as `results_after`, and stop when a page holds fewer items than `per_page`. The cursor follows publication time, so page through complete exports with the default `ordering=time`; use the other orderings for a single top-N page. `brand-overview`, `stats`, `audience-demographics`, `ai-demographics`, `citation-analysis`, `mentions/clustering` (up to 100 topics in one response) and `account/usage` are not paged.
 
 ## Topics Clustering (beta)
 
@@ -162,6 +163,7 @@ Errors are JSON `{"status": 403, "error": "<code>", "message": "..."}`, except v
 - The pages an answer cites are analyzed 10 minutes or more after the answer is collected, so a new answer's citations have no `analysis` yet.
 - Grok doesn't show which pages it cites: `is_citation` is `false` on all of Grok's citations.
 - Days are the account's time zone: `totals[].pub_date` is that day given as midnight UTC.
+- `/v2/mentions/ai-demographics` counts authors, not mentions, and only those whose profile the AI has analyzed, so its percentages don't follow mention counts.
 
 ## Reference Files
 

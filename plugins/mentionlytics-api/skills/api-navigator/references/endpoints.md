@@ -17,17 +17,18 @@ Other references: AI Visibility answers in `answers.md`, topics clustering in `t
 7. [GET /v2/mentions/top/summary/daily](#daily-summary)
 8. [GET /v2/mentions/stats](#stats)
 9. [GET /v2/mentions/audience-demographics](#audience-demographics)
-10. [GET /v2/tracker-groups/list](#tracker-groups)
-11. [GET /v2/trackers/list](#trackers)
-12. [GET /v2/account/usage](#account-usage)
-13. [Error responses](#errors)
+10. [GET /v2/mentions/ai-demographics](#ai-demographics) (alpha)
+11. [GET /v2/tracker-groups/list](#tracker-groups)
+12. [GET /v2/trackers/list](#trackers)
+13. [GET /v2/account/usage](#account-usage)
+14. [Error responses](#errors)
 
 ---
 
 <a name="shared-filters"></a>
 ## Shared filter parameters
 
-These filters are accepted by the mention analytics endpoints: `/v2/mentions`, `/v2/mentions/top/mentioners`, `/v2/mentions/top/keywords`, `/v2/mentions/top/countries`, `/v2/mentions/top/languages`, and `/v2/mentions/stats`. (`/v2/mentions/top/summary/daily` and `/v2/mentions/audience-demographics` accept only a subset; see their sections.)
+These filters are accepted by the mention analytics endpoints: `/v2/mentions`, `/v2/mentions/top/mentioners`, `/v2/mentions/top/keywords`, `/v2/mentions/top/countries`, `/v2/mentions/top/languages`, and `/v2/mentions/stats`, and all but `fields` by `/v2/mentions/ai-demographics`. (`/v2/mentions/top/summary/daily` and `/v2/mentions/audience-demographics` accept only a subset; see their sections.)
 
 | Parameter | Type | Values / Format | Default |
 | :--- | :--- | :--- | :--- |
@@ -394,6 +395,57 @@ Age/gender demographics of the audiences of **owned** Facebook and Instagram pro
   }
 }
 ```
+
+For who the authors of the mentions are, use `/v2/mentions/ai-demographics`.
+
+<a name="ai-demographics"></a>
+## GET /v2/mentions/ai-demographics
+
+> **Alpha:** an early version. Its parameters and response can change, and it can be removed, without notice.
+
+Who the authors of the matching mentions are, as the AI reads them from their public profiles: their entity type, gender, age, occupation and interests, as percentages. These are the demographics of the web app's AI Demographics charts. For the followers of your own Facebook and Instagram profiles, use `/v2/mentions/audience-demographics`.
+
+- It counts **authors, not mentions**: each author once, out of the 10,000 authors with the most matching mentions.
+- Only authors whose profile the AI has analyzed count. The AI analyzes the profiles of X, Bluesky, TikTok and YouTube authors as their mentions are collected, while AI Demographics is turned on in the account settings.
+- Each `percentage` is of the authors that have a value for that demographic, to 1 decimal. Gender, age, occupation and interests are read only for people.
+- `entity_type`, `gender` and `age` each add up to 100, give or take a few tenths of rounding. An author can have several occupations and several interests, so those can add up to more than 100.
+- `age` always gives every band, in age order, the empty ones with 0. The other demographics give the most common value first.
+- Without any analyzed author, `values` is empty and every `age` band is 0.
+
+Accepts the shared filter parameters **except `fields`**, which answers `400`, plus:
+- `demographics` *(string, default all five)*: comma-separated, any of `entity_type`, `gender`, `age`, `occupation`, `interests`. Ask only for the ones you need, which is faster.
+- `limit` *(integer, 1–100, default 10)*: how many `occupation` and `interests` values to return, the most common first. `entity_type`, `gender` and `age` always give all their values.
+
+**No pagination or ordering.**
+
+**Expected response (200):** `{ entity_type?, gender?, age?, occupation?, interests? }`: only the demographics asked for, each `{ values: [{ value, percentage }] }`. With `demographics=gender,age`:
+
+```json
+{
+  "gender": {
+    "values": [
+      { "value": "Female", "percentage": 45.8 },
+      { "value": "Male", "percentage": 39.2 },
+      { "value": "Non-binary", "percentage": 15.0 }
+    ]
+  },
+  "age": {
+    "values": [
+      { "value": "0-12", "percentage": 8.6 },
+      { "value": "13-17", "percentage": 10.7 },
+      { "value": "18-24", "percentage": 14.1 },
+      { "value": "25-34", "percentage": 10.7 },
+      { "value": "35-44", "percentage": 11.0 },
+      { "value": "45-54", "percentage": 14.8 },
+      { "value": "55-64", "percentage": 12.4 },
+      { "value": "65+", "percentage": 17.6 }
+    ]
+  }
+}
+```
+
+- `entity_type` values: `Person`, `Organization`, `Bot`, `Troll`. `gender`: `Male`, `Female`, `Non-binary`. `age` bands: `0-12`, `13-17`, `18-24`, `25-34`, `35-44`, `45-54`, `55-64`, `65+`.
+- `occupation` and `interests` have no fixed list of values.
 
 <a name="tracker-groups"></a>
 ## GET /v2/tracker-groups/list

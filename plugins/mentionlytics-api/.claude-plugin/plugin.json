@@ -1,8 +1,8 @@
 {
   "name": "mentionlytics-api",
   "displayName": "Mentionlytics API",
-  "version": "2.1.2",
-  "description": "Query and manage a Mentionlytics account through the Mentionlytics API (v2): mentions, sentiment, top mentioners and keywords, geo/language breakdowns, AI daily summaries, analytics (EMV, MQI), audience demographics, AI Visibility answers and citations, topics clustering, account usage, and creating, updating, pausing and deleting trackers and tracker groups — with token refresh and rate-limit handling built in.",
+  "version": "2.1.3",
+  "description": "Query and manage a Mentionlytics account through the Mentionlytics API (v2): mentions, sentiment, top mentioners and keywords, geo/language breakdowns, AI daily summaries, analytics (EMV, MQI), audience demographics, AI demographics of mention authors, AI Visibility answers and citations, topics clustering, account usage, and creating, updating, pausing and deleting trackers and tracker groups — with token refresh and rate-limit handling built in.",
   "author": {
     "name": "Mentionlytics",
     "url": "https://www.mentionlytics.com"
