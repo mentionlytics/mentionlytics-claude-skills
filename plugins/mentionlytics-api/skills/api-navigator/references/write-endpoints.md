@@ -34,7 +34,7 @@ Six endpoints create, change, pause, resume and delete the account's tracker gro
 - **Token scope.** A token limited to specific trackers cannot create trackers, or create, change or delete tracker groups: `403 token_scope_restricted`.
 - **Plan.** A setting that the account's plan doesn't include answers `403` with a code naming it, such as `source_not_available` or `boolean_query_not_available` (see [Errors and retries](#errors)).
 - **Keywords.** Each Keyword tracker uses one keyword of the plan. `keywords.remaining` in `GET /v2/account/usage` says how many more can be created; with none left, a create answers `403 keyword_limit_reached`.
-- **Write limits.** Writes have their own, lower limits than reads: 2 per 5 seconds, 10 per 60 seconds and 100 per day for a plan that allows up to 25 trackers, proportionally more for a larger plan (see `auth-rate-limits.md`). Pace bulk jobs, such as creating many trackers, rather than sending the requests in a loop.
+- **Write limits.** Writes have their own, lower limits than reads: 2 per 5 seconds, 10 per 60 seconds and 100 per day for a plan that allows up to 25 trackers, proportionally more for a larger plan (see `auth-rate-limits.md`). Every write response says how many writes are left today in `X-RateLimit-Daily-Remaining`, and when the day resets in `X-RateLimit-Daily-Reset`. Pace bulk jobs, such as creating many trackers, rather than sending the requests in a loop.
 - **What the API can't create.** Profile trackers, Location trackers and AI Visibility prompts are created in the web app. Profile and Location trackers can then be updated and deleted here.
 - **AI Visibility prompts are read-only.** A prompt, or a group that contains one, can be read through the API but changed, paused or deleted in the web app only: `422 ai_visibility_prompt_read_only`.
 
@@ -400,7 +400,7 @@ Every error is `{ "status": ..., "error": "...", "message": "..." }`, except a `
 | `422` | `location_deactivated` | The Location tracker was switched off with the account's location subscription | Don't retry; it can't be resumed through the API |
 | `422` | `ai_visibility_prompt_read_only` | A prompt, or a group that contains one | Use the web app |
 | `429` | `rate_limit_exceeded` | Burst or sustained write limit | Wait `Retry-After` seconds, then retry |
-| `429` | `daily_write_limit_exceeded` | The day's writes are used up | Stop; it resets after `Retry-After` seconds, at the time in the message |
+| `429` | `daily_write_limit_exceeded` | The day's writes are used up | Stop; it resets after `Retry-After` seconds, at the time in the message and in `X-RateLimit-Daily-Reset` |
 | `429` | `keyword_edit_limit_reached` | `existing_mentions: delete` was used on this tracker too many times today | Try tomorrow, or resend without it to keep the mentions |
 | `503` | `boolean_query_check_unavailable` | The boolean query couldn't be checked, so nothing was saved | Retry the same request |
 | `520` | `internal_error` | Something went wrong; on update and delete, nothing was saved | Retry with backoff; after a failed create, check the list before retrying |

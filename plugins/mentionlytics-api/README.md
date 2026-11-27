@@ -1,12 +1,12 @@
 # Mentionlytics API Plugin
 
-Teach Claude how to work with the [Mentionlytics API](https://www.mentionlytics.com) (v2). It covers reading mentions, sentiment and analytics such as EMV and MQI, reading what AI engines answer about your brand, and creating, updating, pausing and deleting trackers and tracker groups. Token refresh, rate limits and caching are handled correctly out of the box.
+Teach Claude how to work with the [Mentionlytics API](https://www.mentionlytics.com) (v2). It covers reading mentions, sentiment and analytics such as EMV and MQI, reading what AI engines answer about your brand and which pages they cite, grouping mentions into topics, and creating, updating, pausing and deleting trackers and tracker groups. Token refresh, rate limits and caching are handled correctly out of the box.
 
 ## What's included
 
 | Skill | Purpose |
 | :--- | :--- |
-| `api-navigator` | Operational guide for the Mentionlytics API v2 (documentation version 2.1.17): endpoint routing, parameters and response fields, AI Visibility answers, tracker and tracker group writes, channel and category tokens, token refresh, rate limits, caching and errors. |
+| `api-navigator` | Operational guide for the Mentionlytics API v2 (documentation version 2.1.24): endpoint routing, parameters and response fields, AI Visibility answers and citations, topics clustering, tracker and tracker group writes, channel and category tokens, token refresh, rate limits, caching and errors. |
 
 ## Setup
 
@@ -20,8 +20,9 @@ export MENTIONLYTICS_REFRESH_TOKEN="your-refresh-token"
 
 The skill never hardcodes or prints tokens.
 
-Two parts of the API are in beta:
-- **AI Visibility answers** need AI Visibility on your account.
+Three parts of the API are in beta:
+- **AI Visibility's brand overview, citation overview and citation analysis** need AI Visibility on your account. The answers themselves are not in beta.
+- **Topics clustering** needs topics clustering on your account.
 - **Writes** (creating, changing and deleting trackers and tracker groups) are enabled for an account on request, after review, and the token's user must be an admin on the account.
 
 ## Example prompts
@@ -32,6 +33,8 @@ Two parts of the API are in beta:
 - "Break down my brand mentions by country and language for last month"
 - "How often do ChatGPT and Perplexity name my brand compared with my competitors this month?"
 - "Which pages did AI answers cite about my brand last week, and how do those pages present us?"
+- "Which pages do AI engines cite most in answers about my brand this month, and on which engines?"
+- "Group last week's negative mentions of my brand into topics and summarize each one"
 - "Create a tracker group for my competitors with a keyword tracker for each of them"
 - "Pause every tracker in my Competitors group"
 - "How many more keyword trackers can I create on my plan?"
@@ -44,10 +47,21 @@ skills/api-navigator/
 └── references/
     ├── endpoints.md                # Mention, analytics, list and usage endpoints
     ├── answers.md                  # AI Visibility answers, brand overview, citations
+    ├── topics.md                   # Topics clustering: start, poll, read the topics
     ├── write-endpoints.md          # Creating, updating and deleting trackers and groups
     ├── channels-categories.md      # Channel IDs and category tokens
     └── auth-rate-limits.md         # Token refresh, rate limits, retries, caching
 ```
+
+## What's new in 2.1.0
+
+- Covers API v2 documentation version 2.1.24.
+- New: the citation overview, the pages AI answers cite most, with their analysis and a breakdown by engine (`answers.md`).
+- New: topics clustering, which groups mentions into topics with AI summaries, and how to poll it (`topics.md`).
+- New: Grok as an AI Visibility engine in the tracker list, and that Grok's citations always have `is_citation` false.
+- New: the daily write headers `X-RateLimit-Daily-Limit`, `X-RateLimit-Daily-Remaining` and `X-RateLimit-Daily-Reset` on every write response.
+- Updated: account usage, with `aiCredits`, `remaining` for brand and trial accounts, and how mentions and users are counted.
+- Updated: `GET /v2/answers` is no longer beta; boolean queries take up to 2,000 characters.
 
 ## What's new in 2.0.0
 

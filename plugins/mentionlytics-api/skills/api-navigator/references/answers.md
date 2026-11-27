@@ -1,8 +1,8 @@
-# Answers Reference: AI Visibility (beta)
+# Answers Reference: AI Visibility
 
 The answers endpoints read what AI engines answer to the account's AI Visibility prompts: the answers themselves, how they present your brands and your competitors, and the pages they cite.
 
-- All three are `GET`, need `Authorization: Bearer <token>`, and are **beta**.
+- All four are `GET` and need `Authorization: Bearer <token>`. The brand overview, the citation overview and the citation analysis are **beta**; `GET /v2/answers` is not.
 - They need AI Visibility on the account. Without it they answer `403` with `"error": "ai_visibility_not_available"`.
 - Answers are not mentions: the mention endpoints never return them, and these endpoints read only Prompt trackers.
 - The prompts themselves (text, type, country, engines, runs per day) are listed by `GET /v2/trackers/list?category=prompt` (see `endpoints.md`). They can't be created, changed or deleted through the API.
@@ -13,8 +13,9 @@ The answers endpoints read what AI engines answer to the account's AI Visibility
 2. [Shared answer filters](#answer-filters)
 3. [GET /v2/answers](#answers)
 4. [GET /v2/answers/brand-overview](#brand-overview)
-5. [GET /v2/answers/citation-analysis/{id}](#citation-analysis)
-6. [Error responses](#errors)
+5. [GET /v2/answers/citation-overview](#citation-overview)
+6. [GET /v2/answers/citation-analysis/{id}](#citation-analysis)
+7. [Error responses](#errors)
 
 ---
 
@@ -32,10 +33,12 @@ The answers endpoints read what AI engines answer to the account's AI Visibility
 | `claude` | Claude |
 | `grok` | Grok |
 
+Grok doesn't show which pages its answers cite, so `is_citation` is `false` on all of Grok's citations, and its answers count no pages in the citation overview.
+
 <a name="answer-filters"></a>
 ## Shared answer filters
 
-Accepted by `/v2/answers` and `/v2/answers/brand-overview`. These differ from the mention filters: note the `relevance` meaning and the `trackers` default.
+Accepted by `/v2/answers`, `/v2/answers/brand-overview` and `/v2/answers/citation-overview`. These differ from the mention filters: note the `relevance` meaning and the `trackers` default.
 
 | Parameter | Type | Values / Format | Default |
 | :--- | :--- | :--- | :--- |
@@ -125,7 +128,7 @@ curl "https://api.mentionlytics.com/v2/answers?engines=chatgpt,perplexity&startD
 | `quality` | `bias_detected` (boolean: one-sided or favoring a view); `relevance_score` (1–10, only answers analyzed between mid-May and early June 2026); `relevance_explanation` (only answers analyzed before late September 2026) |
 | `keyword` | `count`: times your brands appear in the answer, links left out (the tracker group's name when no brands are set up); `density_percentage`: those occurrences as a percentage of the answer's words |
 | `brands` | The AI Visibility brands the answer names, yours and competitors', ordered by `rank` (order of first appearance): `name`, `rank`, `appearances` (including aliases), `sentiment_score`, `sentiment_text`, `found_in_link`, `is_active` (active when the answer was analyzed) |
-| `citations` | The pages the engine read, in its order: `position`, `title`, `url`, `domain` (without www), `description` (the engine's snippet), `is_citation` (`true` when the engine cites the page among the links it shows with the answer, rather than only reading it) |
+| `citations` | The pages the engine read, in its order: `position`, `title`, `url`, `domain` (without www), `description` (the engine's snippet), `is_citation` (`true` when the engine cites the page among the links it shows with the answer, rather than only reading it; always `false` on Grok's answers) |
 | `domains` | Domains of the citations |
 | `entities` | `{companies, people, products}` named in the answer |
 | `tracker`, `trackerGroup` | `{id, name}` of the Prompt tracker and its group |
@@ -176,6 +179,75 @@ curl "https://api.mentionlytics.com/v2/answers/brand-overview?startDate=20261001
 
 Brands are sorted by `answers` (most first), then by `total_appearances`. `brands` is empty when the counted answers name none.
 
+<a name="citation-overview"></a>
+## GET /v2/answers/citation-overview
+
+The pages that the matching answers cite, **most cited first**: how often the answers cite each page, on which engines, and what the AI analysis of the page found, such as its genre, who published it and how it presents your brand. It sums up across answers what `/v2/answers/citation-analysis/{id}` gives for one.
+
+**Parameters** (beyond the shared answer filters):
+- `fields` *(string)*: the fields of each cited page, all by default. Lists such as `engines`, `genres` and `breakdown` are selected whole: `breakdown`, not `breakdown.genre`.
+- `limit` *(integer, 1–100, default 10)*: cited pages per page.
+- `page` *(integer, 1–100, default 1)*. Past the last page, `citations` is empty.
+
+`per_page`, `results_after`, `answer_ids` and `tracker_totals` are not accepted; sending them answers `400`.
+
+How pages are counted:
+- A page counts in the answers that **cite** it (`is_citation` on `/v2/answers`), not in those that only read it. Grok's answers count none.
+- A page counts once it is analyzed, 10 minutes or more after the answer is collected. Pages whose text couldn't be read, and the pages of answers collected before citations were analyzed, are not analyzed and don't count.
+- Answers collected before late November 2026, Grok's too, can count a page that they only read, or leave out one that they cite, when the page was analyzed for an earlier answer.
+- `frequency` is a percentage of the matching answers that cite **at least one analyzed page**, not of all matching answers. An answer that cites the page twice can count twice.
+- A page can be analyzed again, so the analysis can differ from one answer to another. Each list gives every value found, the most common first; each average is over all the page's citations; `breakdown` gives the numbers of each combination of values and engine.
+
+```bash
+curl "https://api.mentionlytics.com/v2/answers/citation-overview?startDate=20261101&endDate=20261124&engines=chatgpt,perplexity&limit=20" \
+  -H "Authorization: Bearer $MENTIONLYTICS_API_TOKEN"
+```
+
+**Expected response (200):** `{ citations: [CitedPage] }`
+
+```json
+{
+  "citations": [
+    {
+      "url": "https://example.com/top-tools",
+      "brand_in_link": ["found_and_linked"],
+      "genres": ["listicle"],
+      "languages": ["en"],
+      "brand_positions": ["top", "middle"],
+      "creator_types": ["corporate"],
+      "engines": [ { "id": "chatgpt", "name": "ChatGPT" }, { "id": "perplexity", "name": "Perplexity" } ],
+      "frequency": 8.6,
+      "average_brand_rank": 2.1,
+      "average_competitor_count": 3.4,
+      "average_brand_sentiment": 0.42,
+      "breakdown": [
+        { "brand_in_link": "found_and_linked", "genre": "listicle", "language": "en", "brand_position": "top", "creator_type": "corporate", "engine": { "id": "chatgpt", "name": "ChatGPT" }, "frequency": 4.7, "average_brand_rank": 2, "average_competitor_count": 3.5, "average_brand_sentiment": 0.4 },
+        { "brand_in_link": "found_and_linked", "genre": "listicle", "language": "en", "brand_position": "middle", "creator_type": "corporate", "engine": { "id": "perplexity", "name": "Perplexity" }, "frequency": 3.9, "average_brand_rank": 2.2, "average_competitor_count": 3.3, "average_brand_sentiment": 0.45 }
+      ]
+    }
+  ]
+}
+```
+
+**Cited page fields** (a field is left out when it has no value):
+
+| Field | Notes |
+| :--- | :--- |
+| `url` | Link to the page |
+| `brand_in_link` | List of `not_found`, `found_but_not_linked`, `found_and_linked` (your brand named in the text of a link) |
+| `genres` | List of `content.genre` values (see the citation analysis below) |
+| `languages` | List of language codes of the page |
+| `brand_positions` | List of `top`, `middle`, `bottom`, `not_found`: where the page names your brand |
+| `creator_types` | List of `content.creator_type` values |
+| `engines` | `[{id, name}]`: the engines whose answers cite the page, the one that cites it most first |
+| `frequency` | How often the answers cite the page, as a percentage (see above), to 1 decimal |
+| `average_brand_rank` | Average position of your brand among the brands the page names, by first appearance (1 = first), to 2 decimals. Left out when the page doesn't name your brand |
+| `average_competitor_count` | Average number of your competitors the page names, to 2 decimals |
+| `average_brand_sentiment` | Average sentiment of the page towards your brand, -1 to 1, to 2 decimals |
+| `breakdown` | One row per combination of analysis values and engine, the highest `frequency` first: `brand_in_link`, `genre`, `language`, `brand_position`, `creator_type`, `engine {id, name}`, and that row's `frequency`, `average_brand_rank`, `average_competitor_count` and `average_brand_sentiment`. A row's `frequency` has the same base as the page's |
+
+Your brands and competitors are the ones set up in AI Visibility, with their aliases. `citations` is empty when the matching answers cite none.
+
 <a name="citation-analysis"></a>
 ## GET /v2/answers/citation-analysis/{id}
 
@@ -187,7 +259,7 @@ The citations of one answer, in the order `/v2/answers` returns them, each with 
 - A page whose text could not be read is not analyzed.
 - When an answer cites a page an earlier answer cited, it gets the earlier analysis, unless the page was updated since, when it is analyzed again. Posts on Instagram, X, Facebook, YouTube, Reddit and TikTok are never analyzed again.
 - Answers collected before citations were analyzed have none.
-- An analysis that matches none of the answer's citations is listed after them, with the `title`, `url` and `is_citation` of the citation it was made for.
+- An analysis that matches none of the answer's citations is listed after them, with the `title` and `url` of the citation it was made for. Its `is_citation` is this answer's own, except in answers collected before late November 2026, where it is that citation's.
 
 ```bash
 curl "https://api.mentionlytics.com/v2/answers/citation-analysis/987654321" \
@@ -242,7 +314,7 @@ curl "https://api.mentionlytics.com/v2/answers/citation-analysis/987654321" \
 
 | HTTP | `error` values | Notes |
 | :--- | :--- | :--- |
-| `400` | (validation) | `{ "errors": [{ "field": "...", "message": "..." }] }`: an unknown parameter or value, such as `per_page` on brand-overview |
+| `400` | (validation) | `{ "errors": [{ "field": "...", "message": "..." }] }`: an unknown parameter or value, such as `per_page` on brand-overview or citation-overview, or a `limit` over 100 |
 | `401` | `unauthorized`, `invalid_token`, `token_expired`, `invalid_token_options` | Refresh the token once, then retry |
 | `403` | `ai_visibility_not_available`, `access_denied`, `account_blocked`, `apiV2_not_available`, `account_inactive` | Don't retry |
 | `404` | `answer_not_found` | Citation analysis only |

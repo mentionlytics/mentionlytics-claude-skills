@@ -79,7 +79,9 @@ A `401` from the refresh endpoint means the stored refresh token can't be used a
 
 Limits apply **per account**: every token issued for the account draws on the same counters.
 
-### Reads (`GET`)
+### Reads (`GET`, and `POST /v2/topics/clustering`)
+
+Starting a topics clustering is a `POST` but counts toward these limits, not the write limits.
 
 | Layer | Window | Requests |
 | :--- | :--- | :--- |
@@ -105,7 +107,8 @@ Writes have limits of their own, separate from the read limits:
 | Sustained | 60 seconds | 10 |
 | Daily | 1 day | 100 |
 
-- A larger plan gets higher write limits, in proportion to the trackers it allows (keyword trackers, social profiles, Locations and AI Visibility prompts, add-ons included), up to 20 times these: a plan that allows 100 trackers gets 8, 40 and 400. The limits follow the plan, not the trackers in use, so creating or deleting trackers doesn't change them. The `X-RateLimit-*` headers of a write report the account's own limits.
+- A larger plan gets higher write limits, in proportion to the trackers it allows (keyword trackers, social profiles, Locations and AI Visibility prompts, add-ons included), up to 20 times these: a plan that allows 100 trackers gets 8, 40 and 400. The limits follow the plan, not the trackers in use, so creating or deleting trackers doesn't change them. The headers of a write report the account's own limits.
+- Every write response, success or error, gives the day's figures in `X-RateLimit-Daily-Limit`, `X-RateLimit-Daily-Remaining` and `X-RateLimit-Daily-Reset` (see Headers). Check `X-RateLimit-Daily-Remaining` to pace a bulk job before it reaches the daily `429`.
 - `429 rate_limit_exceeded`: the burst or sustained write limit. It clears after a short wait.
 - `429 daily_write_limit_exceeded`: the day's writes are used up. `Retry-After` gives the seconds until the reset, and the message gives the time, such as `Daily write limit exceeded. It resets at 2026-09-28T09:00:00.000Z.` Writes that fail with an error don't count toward the daily limit.
 - `429 keyword_edit_limit_reached` (tracker updates only): `existing_mentions: "delete"` was used on this tracker too many times today. It isn't a pace limit: try again tomorrow, or resend without it to keep the mentions.
@@ -119,8 +122,12 @@ Writes have limits of their own, separate from the read limits:
 | `X-RateLimit-Remaining` | Requests left in the window |
 | `X-RateLimit-Reset` | When the window resets, as a Unix timestamp in seconds |
 | `Retry-After` | On a `429`: seconds to wait before retrying |
+| `X-RateLimit-Daily-Limit` | Writes only: writes allowed in the daily window |
+| `X-RateLimit-Daily-Remaining` | Writes only: writes left in the daily window. Writes that fail with an error don't count |
+| `X-RateLimit-Daily-Reset` | Writes only: when the daily window resets, as a Unix timestamp in seconds |
 
-- On reads, the `X-RateLimit-*` headers describe the sustained limit, except on a `429` from the burst limit, which reports the burst limit. `X-RateLimit-Remaining` therefore doesn't warn of a burst `429`: keep reads to about 5 a second.
+- `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` describe the sustained limit, except on a `429` from the burst limit (or, on writes, the daily limit), which reports that limit. `X-RateLimit-Remaining` therefore doesn't warn of a burst `429`: keep reads to about 5 a second, and writes to 2 every 5 seconds on the smallest plans.
+- The `X-RateLimit-Daily-*` headers come on write successes and errors alike, but not on a response sent before the daily limit applies, such as a `401` or a burst `429`.
 - A read `429`'s `Retry-After` is the length of the window. Waiting that long always clears the limit, and it may clear sooner: see `X-RateLimit-Reset`.
 
 ### What to do on a 429
@@ -209,7 +216,7 @@ It retries only `401` (once, after a refresh) and `429`. A request that times ou
 <a name="caching"></a>
 ## Caching and coalescing
 
-- **What is cached:** read (`GET`) responses with status `200`, for **30 seconds**. Writes are never cached or coalesced.
+- **What is cached:** read (`GET`) responses with status `200`, for **30 seconds**, except `GET /v2/topics/clustering/{uuid}`, which is never cached or coalesced, so that each poll gets the current status. Writes and `POST /v2/topics/clustering` are never cached or coalesced either.
 - **Cache key:** the account and user, the method, and the URL with its query parameters. Any change to the query is a new request.
 - **Headers:** `Cache-Control: max-age=N` means the response came from the cache, with `N` seconds left; `Cache-Control: no-cache` means it was freshly generated.
 - **Coalescing:** identical reads that arrive while the first one is still running wait for it and share its response, marked `X-Cache: COALESCED`. If the first one fails, each of them runs on its own.

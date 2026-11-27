@@ -5,7 +5,7 @@ Every endpoint here is a `GET` and requires the `Authorization: Bearer <token>` 
 
 > **Parameters are NOT uniform across endpoints.** The `ordering` values, pagination style, defaults, and available filters differ per endpoint. Always check the specific endpoint section below; an unknown parameter or value answers `400`. The `ordering` parameter in particular uses **two different value sets**.
 
-Other references: AI Visibility answers in `answers.md`, writes in `write-endpoints.md`, token refresh and limits in `auth-rate-limits.md`.
+Other references: AI Visibility answers in `answers.md`, topics clustering in `topics.md`, writes in `write-endpoints.md`, token refresh and limits in `auth-rate-limits.md`.
 
 ## Contents
 1. [Shared filter parameters](#shared-filters)
@@ -489,7 +489,7 @@ List individual trackers. Trackers in groups hidden from the token's user in the
       "prompt": {
         "text": "What are the best CRM tools for small businesses?",
         "type": "comparative", "country_code": "US", "runs_per_day": 1,
-        "sources": { "chatgpt": true, "gemini": true, "perplexity": true }
+        "sources": { "chatgpt": true, "gemini": true, "perplexity": true, "claude": false, "grok": false }
       }
     }
   ]
@@ -504,7 +504,7 @@ List individual trackers. Trackers in groups hidden from the token's user in the
   - `sources`: `web`, `twitter`, `facebook`, `meta_ads`, `youtube`, `instagram`, `reddit`, `tiktok`, `bluesky`, `linkedin`, `pinterest`, `telegram`, `threads`, `podcasts` (booleans);
   - `restrictions`: `site_search` (up to 10 sites), `language_code`, `country_code`, `subreddit` (`r/name`, comma-separated).
 - `profile` holds `id` (the platform's ID), `type` (`twitter`, `facebook`, `instagram`, `youtube`, `linkedin`, `tiktok`, `pinterest`, `telegram`, `threads`, `bluesky`, `reddit`, `googleMyBusiness`, `reviewTrackers`, `rss`, `appstore`, `googleplay`), `name`, `url`, `is_authorized`, `allow_publishing`, and `options`: `sentiment_emotion_analysis`, `ignore_comments` (Facebook, Instagram, YouTube, LinkedIn, TikTok, Reddit), `ignore_replies` (X/Twitter, Bluesky), `ignore_tagged_posts_comments` and `track_meta_ads` (Facebook).
-- `prompt` holds `text`, `type` (`informational`, `instructional`, `comparative`, `transactional`, `other`), `country_code`, `runs_per_day` (1, 2 or 4) and `sources` (`chatgpt`, `gemini`, `google_ai_overview`, `google_ai_mode`, `copilot`, `perplexity`, `claude`).
+- `prompt` holds `text`, `type` (`informational`, `instructional`, `comparative`, `transactional`, `other`), `country_code`, `runs_per_day` (1, 2 or 4) and `sources` (`chatgpt`, `gemini`, `google_ai_overview`, `google_ai_mode`, `copilot`, `perplexity`, `claude`, `grok`): whether the prompt is asked on each engine.
 - A missing field and an empty string both mean no value.
 
 <a name="account-usage"></a>
@@ -524,7 +524,8 @@ curl "https://api.mentionlytics.com/v2/account/usage" \
   "usage": {
     "account": { "id": 12345, "name": "Acme Inc", "subscription_plan": "pro", "state": "active" },
     "mentions": { "total": 50000, "used": 12345, "remaining": 37655, "reset_at": "2026-11-15T00:00:00Z" },
-    "translations": { "total": 1000, "used": 120, "remaining": 880, "reset_at": "2026-11-15T00:00:00Z" },
+    "translations": { "total": 1000, "used": 120, "remaining": 880, "reset_at": "2026-11-20T00:00:00Z" },
+    "aiCredits": { "total": 5000, "used": 1250, "remaining": 3750, "reset_at": "2026-11-15T00:00:00Z" },
     "keywords": { "total": 20, "used": 12, "remaining": 8 },
     "socialProfiles": { "total": 10, "used": 4, "remaining": 6 },
     "locations": { "total": 5, "used": 1, "remaining": 4 },
@@ -533,9 +534,14 @@ curl "https://api.mentionlytics.com/v2/account/usage" \
 }
 ```
 
-- `mentions` and `translations` reset monthly, at `reset_at` (UTC). The other allowances reflect what is configured on the account now.
+- `mentions`, `translations` and `aiCredits` reset monthly, each at its own `reset_at` (UTC). The other allowances reflect what is configured on the account now.
+- `mentions`: `remaining` is how many more mentions can be collected before the reset, and `used` how many of the account's mentions were collected since the last reset, not counting the ones deleted since. They are counted separately, so `remaining` need not be `total` minus `used`. An account that shares its quota with other accounts of its agency gets the shared `total` and `remaining`, while `used` counts its own mentions only.
+- `aiCredits`: the monthly AI credits the account's AI features use. `total` includes any credits added for the current cycle, `remaining` is never below 0, and `used` is `total` minus `remaining` (0 when more than `total` remains). Shared credits give the shared numbers. An account without AI credits gets 0 for all three and a `null` `reset_at`.
 - `keywords.remaining` is how many more keyword trackers can be created.
-- `brandAccounts` (`total`, `used`, `thisMonthAdded`) and `trialAccounts` (`total`, `used`) are returned only for accounts with Brand Hub.
+- `users.used` counts the users with the viewer, editor or admin role.
+- Only accounts with Brand Hub get `brandAccounts` and `trialAccounts`:
+  - `brandAccounts`: `total`; `used`, the brand accounts the agency has besides its main account and its trial accounts; `remaining`, how many more can be created; `thisMonthAdded`, how many of `used` were created this calendar month.
+  - `trialAccounts`, per calendar month: `total` the plan allows each month, `used` created this month and not deleted, `remaining` this month.
 
 ---
 

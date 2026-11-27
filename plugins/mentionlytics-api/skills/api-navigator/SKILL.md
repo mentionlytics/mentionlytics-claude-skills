@@ -1,11 +1,11 @@
 ---
 name: api-navigator
-description: Query and manage a Mentionlytics account through the Mentionlytics API (v2) - mentions with sentiment, emotion, entities, translations and video analysis; top mentioners, keywords, countries and languages; AI daily summaries; analytics stats (EMV, MQI); audience demographics; AI Visibility answers, brand overview and citation analysis; tracker and tracker group lists; account usage; and creating, updating, pausing and deleting trackers and tracker groups. This skill should be used whenever the user wants to work with the Mentionlytics API, pull brand monitoring or AI visibility data programmatically, manage trackers through the API, build a script or integration against api.mentionlytics.com, or asks about Mentionlytics endpoints, tokens, rate limits or errors.
+description: Query and manage a Mentionlytics account through the Mentionlytics API (v2) - mentions with sentiment, emotion, entities, translations and video analysis; top mentioners, keywords, countries and languages; AI daily summaries; analytics stats (EMV, MQI); audience demographics; AI Visibility answers, brand overview, citation overview and citation analysis; topics clustering of mentions with AI summaries; tracker and tracker group lists; account usage; and creating, updating, pausing and deleting trackers and tracker groups. This skill should be used whenever the user wants to work with the Mentionlytics API, pull brand monitoring or AI visibility data programmatically, manage trackers through the API, build a script or integration against api.mentionlytics.com, or asks about Mentionlytics endpoints, tokens, rate limits or errors.
 ---
 
 # Mentionlytics API Navigator
 
-Operational guide for the Mentionlytics API v2 (documentation version 2.1.17): reading mentions, analytics and AI Visibility answers, and managing trackers and tracker groups.
+Operational guide for the Mentionlytics API v2 (documentation version 2.1.24): reading mentions, analytics and AI Visibility answers, clustering mentions into topics, and managing trackers and tracker groups.
 
 ## Base Configuration
 
@@ -17,7 +17,7 @@ Operational guide for the Mentionlytics API v2 (documentation version 2.1.17): r
   ```
   `Authorization` goes on every request except `POST /v2/auth/refresh`. `Content-Type` is needed on requests with a body.
 - **Token source:** read the bearer token from `MENTIONLYTICS_API_TOKEN` and the refresh token from `MENTIONLYTICS_REFRESH_TOKEN`. Users copy both from the web app: **Settings → Api/Access Tokens → User API Tokens**. Never hardcode tokens in scripts, print them, commit them, or put them in client-side or frontend code.
-- **Access:** the account's plan must include API access; otherwise every call answers `403 apiV2_not_available`. The answers endpoints also need AI Visibility, and the write endpoints need write access (see [Writing](#writing-beta)).
+- **Access:** the account's plan must include API access; otherwise every call answers `403 apiV2_not_available`. The answers endpoints also need AI Visibility, the topics clustering endpoints need topics clustering on the account (`403 topic_clustering_not_available`), and the write endpoints need write access (see [Writing](#writing-beta)).
 
 ## Authentication (Dual-Token System)
 
@@ -50,7 +50,10 @@ Map user intent to the endpoint, then read the reference file before building an
 | Age/gender of owned Facebook/Instagram audiences | `GET` | `/v2/mentions/audience-demographics` | `endpoints.md` |
 | AI Visibility answers (ChatGPT, Gemini, Perplexity, …) | `GET` | `/v2/answers` | `answers.md` |
 | Brand visibility and share of voice in AI answers | `GET` | `/v2/answers/brand-overview` | `answers.md` |
+| Pages AI answers cite most, with their analysis | `GET` | `/v2/answers/citation-overview` | `answers.md` |
 | Analysis of the pages an AI answer cites | `GET` | `/v2/answers/citation-analysis/{id}` | `answers.md` |
+| Group mentions into topics with AI summaries (start) | `POST` | `/v2/topics/clustering` | `topics.md` |
+| Status and topics of a clustering | `GET` | `/v2/topics/clustering/{uuid}` | `topics.md` |
 | List tracker groups | `GET` | `/v2/tracker-groups/list` | `endpoints.md` |
 | List trackers (keyword, profile, location, prompt) | `GET` | `/v2/trackers/list` | `endpoints.md` |
 | Plan limits and current usage | `GET` | `/v2/account/usage` | `endpoints.md` |
@@ -61,13 +64,13 @@ Map user intent to the endpoint, then read the reference file before building an
 | Change, move, pause or resume a tracker | `PUT` | `/v2/trackers/update/{id}` | `write-endpoints.md` |
 | Delete a tracker | `DELETE` | `/v2/trackers/delete/{id}` | `write-endpoints.md` |
 
-The three `/v2/answers*` endpoints and the six write endpoints are **beta**.
+`GET /v2/answers/brand-overview`, `GET /v2/answers/citation-overview`, `GET /v2/answers/citation-analysis/{id}`, the two topics clustering endpoints and the six write endpoints are **beta**. `GET /v2/answers` is not.
 
 ## Core Parameter Rules
 
 - **Parameters are NOT uniform.** `ordering` values, paging, defaults and accepted filters differ per endpoint. An unknown parameter or value answers `400`.
 - **Dates** (`startDate` / `endDate`): `YYYYMMDD`, from `20200101`; `startDate` at most tomorrow, `endDate` at most today. Default range: the last 7 days up to today (UTC). `/v2/mentions/audience-demographics` takes only `endDate`. `mention_ids` and `answer_ids` ignore the dates.
-- **Trackers** (`trackers`): `brandmonitoring` | `competitors` | `leads` (Industry & Topics groups) | `all` | comma-separated tracker IDs. Defaults: `brandmonitoring` on mention endpoints, `all` Prompt trackers on answers. `/v2/mentions/top/summary/daily` takes only `brandmonitoring` | `competitors` | `all`. `trackerGroups` takes comma-separated group IDs. Get IDs from the two list endpoints.
+- **Trackers** (`trackers`): `brandmonitoring` | `competitors` | `leads` (Industry & Topics groups) | `all` | comma-separated tracker IDs. Defaults: `brandmonitoring` on mention endpoints and topics clustering, `all` Prompt trackers on answers. `/v2/mentions/top/summary/daily` takes only `brandmonitoring` | `competitors` | `all`. `trackerGroups` takes comma-separated group IDs. Get IDs from the two list endpoints.
 - **Relevance** (`relevance`) means different things per family:
   - mentions: `normal` (default, score ≥ 0.5) | `strict` (≥ 0.75) | `low` (only below 0.5, the mentions `normal` leaves out) | `all`;
   - answers: `all` (default) | `normal` or `strict` (the answer names at least one of your brands) | `low` (it names none).
@@ -78,7 +81,7 @@ The three `/v2/answers*` endpoints and the six write endpoints are **beta**.
 
   `engagement` counts likes, shares, comments and views, except X/Twitter views; `engagement_nv` leaves views out.
 - **Channels and categories:** look up IDs and tokens in `references/channels-categories.md` whenever the user filters by platform. AI Visibility answers never come back from the mention endpoints; use `/v2/answers`.
-- **Fields** (`fields`, comma-separated) trims any response. Dotted names select nested fields (`profile.name`, `metrics.engagement`); lists such as `translations`, `brands` and `citations` are selected whole. On `/v2/mentions` without `fields`, send `extendedFields=false` to leave out the full text of web pages (`body`) on large exports, or `extendedFields=true` if the script needs `body`.
+- **Fields** (`fields`, comma-separated) trims any response. Dotted names select nested fields (`profile.name`, `metrics.engagement`); lists such as `translations`, `brands`, `citations` and `breakdown` are selected whole. On `/v2/mentions` without `fields`, send `extendedFields=false` to leave out the full text of web pages (`body`) on large exports, or `extendedFields=true` if the script needs `body`.
 - **Missing values:** a field with no value is left out of the response; treat a missing count as 0.
 
 ## Paging
@@ -88,11 +91,21 @@ The three `/v2/answers*` endpoints and the six write endpoints are **beta**.
 | `/v2/mentions` | cursor | `per_page` 1–10000 (default 50), `results_after` |
 | `/v2/answers` | cursor | `per_page` 1–1000 (default 50), `results_after` |
 | `top/mentioners` | page | `page` 1–100 (default 1), `per_page` 1–100 (default 10) |
+| `answers/citation-overview` | page | `page` 1–100 (default 1), `limit` 1–100 (default 10) |
 | `top/keywords`, `top/countries`, `top/languages` | one list | `limit` 1–10000 (default 10) |
 | `top/summary/daily` | one list | `limit` 1–100 (default 2) |
 | `tracker-groups/list`, `trackers/list` | page | `page` ≥ 1 (default 1), `limit` 1–100 (default 10) |
 
-Cursor paging: send each response's `results_after` back as `results_after`, and stop when a page holds fewer items than `per_page`. The cursor follows publication time, so page through complete exports with the default `ordering=time`; use the other orderings for a single top-N page. `brand-overview`, `stats`, `audience-demographics`, `citation-analysis` and `account/usage` are not paged.
+Cursor paging: send each response's `results_after` back as `results_after`, and stop when a page holds fewer items than `per_page`. The cursor follows publication time, so page through complete exports with the default `ordering=time`; use the other orderings for a single top-N page. `brand-overview`, `stats`, `audience-demographics`, `citation-analysis`, `topics/clustering` (up to 100 topics in one response) and `account/usage` are not paged.
+
+## Topics Clustering (beta)
+
+- `POST /v2/topics/clustering` takes the mention filters and the clustering options in the **query string**, with no body, and answers `202` at once with a `uuid`. Then poll `GET /v2/topics/clustering/{uuid}` every 10 to 15 seconds until `status` is `completed` (the topics are in `clusters`) or `failed`.
+- **One at a time:** an account can have one pending clustering started through the API. Another `POST` answers `409 clustering_pending`; poll the `uuid` in that response when there is one, rather than starting again. A clustering that hasn't finished after 30 minutes is `failed`.
+- Only the user who started a clustering can read it; anyone else gets `404 clustering_not_found`.
+- Read a topic's mentions with `GET /v2/mentions?mention_ids=…`, sending the clustering's filters too.
+
+Options, response shape, polling code and errors: `references/topics.md`.
 
 ## Writing (beta)
 
@@ -112,10 +125,10 @@ Limits are **per account**: every token of the account shares the same counters.
 
 | Requests | Burst | Sustained | Daily |
 | :--- | :--- | :--- | :--- |
-| Reads (`GET`) | 5 per second | 100 per 60 seconds | — |
-| Writes (`POST`, `PUT`, `DELETE`) | 2 per 5 seconds | 10 per 60 seconds | 100 per day |
+| Reads (`GET`, and `POST /v2/topics/clustering`) | 5 per second | 100 per 60 seconds | — |
+| Writes (`POST`, `PUT`, `DELETE` on trackers and tracker groups) | 2 per 5 seconds | 10 per 60 seconds | 100 per day |
 
-The write limits above are those of a plan that allows up to 25 trackers; a larger plan gets proportionally higher write limits, up to 20 times. They follow the plan, not the trackers in use. Read the headers rather than hardcoding numbers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix seconds). They report the sustained limit, except on a burst `429`.
+The write limits above are those of a plan that allows up to 25 trackers; a larger plan gets proportionally higher write limits, up to 20 times. They follow the plan, not the trackers in use. Read the headers rather than hardcoding numbers: `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset` (Unix seconds). They report the sustained limit, except on a burst or daily `429`. Write responses, successes and errors, also carry the daily figures: `X-RateLimit-Daily-Limit`, `X-RateLimit-Daily-Remaining` and `X-RateLimit-Daily-Reset` (Unix seconds); check `X-RateLimit-Daily-Remaining` during bulk jobs.
 
 | `429` `error` | Meaning | Strategy |
 | :--- | :--- | :--- |
@@ -123,7 +136,7 @@ The write limits above are those of a plan that allows up to 25 trackers; a larg
 | `daily_write_limit_exceeded` | The day's writes are used up | Stop writing; `Retry-After` gives the seconds until the reset |
 | `keyword_edit_limit_reached` | `existing_mentions: "delete"` used too often on this tracker today | Retry tomorrow, or keep the existing mentions |
 
-Successful `GET` responses are cached for **30 seconds** per user and identical request (method, URL and query). `Cache-Control: max-age=N` marks a cached response, `no-cache` a fresh one, and `X-Cache: COALESCED` a response shared with an identical read that was already running. Cached responses still count toward the limits, so don't poll the same request more often than every 30 seconds. Writes are never cached.
+Successful `GET` responses are cached for **30 seconds** per user and identical request (method, URL and query), except `GET /v2/topics/clustering/{uuid}`, which is never cached. `Cache-Control: max-age=N` marks a cached response, `no-cache` a fresh one, and `X-Cache: COALESCED` a response shared with an identical read that was already running. Cached responses still count toward the limits, so don't poll the same request more often than every 30 seconds. Writes are never cached.
 
 Full details, retry code and error shapes: `references/auth-rate-limits.md`.
 
@@ -135,9 +148,9 @@ Errors are JSON `{"status": 403, "error": "<code>", "message": "..."}`, except v
 | :--- | :--- | :--- |
 | `400` | Invalid parameter, value or body | Fix the request; don't retry it unchanged |
 | `401` | `unauthorized`, `invalid_token`, `token_expired`, `invalid_token_options` | Refresh once, then retry |
-| `403` | `access_denied`, `account_blocked`, `apiV2_not_available`, `account_inactive`; `ai_visibility_not_available` on answers; plan and permission codes on writes | Tell the user; don't retry |
-| `404` | Tracker, tracker group or answer not found | Check the ID |
-| `409` | A Location tracker was changed by another request at the same time | Retry |
+| `403` | `access_denied`, `account_blocked`, `apiV2_not_available`, `account_inactive`; `ai_visibility_not_available` on answers; `topic_clustering_not_available` on topics; plan and permission codes on writes | Tell the user; don't retry |
+| `404` | Tracker, tracker group, answer or clustering not found | Check the ID |
+| `409` | `location_changed`: a Location tracker was changed by another request at the same time; `clustering_pending`: a topics clustering is already running | Retry `location_changed`; for `clustering_pending`, poll the pending clustering or wait until its `timeout_at` |
 | `422` | The write can't apply to this tracker (code in `error`) | Fix the request |
 | `429` | Rate or daily limit | See above |
 | `503` | A boolean query couldn't be checked; nothing was saved | Retry |
@@ -147,12 +160,14 @@ Errors are JSON `{"status": 403, "error": "<code>", "message": "..."}`, except v
 
 - Content from X (Twitter), LinkedIn and Web News may be subject to strict research caps depending on the plan, so API results might not exactly match the Mentionlytics web app for these sources. Mention this proactively if the user compares API output with the dashboard.
 - The pages an answer cites are analyzed 10 minutes or more after the answer is collected, so a new answer's citations have no `analysis` yet.
+- Grok doesn't show which pages it cites: `is_citation` is `false` on all of Grok's citations.
 - Days are the account's time zone: `totals[].pub_date` is that day given as midnight UTC.
 
 ## Reference Files
 
 - `references/endpoints.md`: mention and analytics endpoints, tracker and tracker group lists, account usage. Parameters, examples and response shapes.
-- `references/answers.md`: AI Visibility answers, brand overview and citation analysis.
+- `references/answers.md`: AI Visibility answers, brand overview, citation overview and citation analysis.
+- `references/topics.md`: topics clustering. Starting a clustering, polling it, the topic fields and reading a topic's mentions.
 - `references/write-endpoints.md`: creating, updating, pausing, moving and deleting trackers and tracker groups. Bodies, field rules and error codes.
 - `references/channels-categories.md`: channel IDs and category tokens per platform. Read whenever filtering by source.
 - `references/auth-rate-limits.md`: token rotation, rate limits, retry code, caching and coalescing. Read when writing retry logic or long-running scripts.
