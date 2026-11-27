@@ -32,6 +32,7 @@ The answers endpoints read what AI engines answer to the account's AI Visibility
 | `perplexity` | Perplexity |
 | `claude` | Claude |
 | `grok` | Grok |
+| `deepseek` | DeepSeek |
 
 Grok doesn't show which pages its answers cite, so `is_citation` is `false` on all of Grok's citations, and its answers count no pages in the citation overview.
 

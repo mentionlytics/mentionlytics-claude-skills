@@ -6,7 +6,7 @@ Teach Claude how to work with the [Mentionlytics API](https://www.mentionlytics.
 
 | Skill | Purpose |
 | :--- | :--- |
-| `api-navigator` | Operational guide for the Mentionlytics API v2 (documentation version 2.1.24): endpoint routing, parameters and response fields, AI Visibility answers and citations, topics clustering, tracker and tracker group writes, channel and category tokens, token refresh, rate limits, caching and errors. |
+| `api-navigator` | Operational guide for the Mentionlytics API v2 (documentation version 2.1.25): endpoint routing, parameters and response fields, AI Visibility answers and citations, topics clustering, tracker and tracker group writes, channel and category tokens, token refresh, rate limits, caching and errors. |
 
 ## Setup
 
@@ -52,6 +52,11 @@ skills/api-navigator/
     ├── channels-categories.md      # Channel IDs and category tokens
     └── auth-rate-limits.md         # Token refresh, rate limits, retries, caching
 ```
+
+## What's new in 2.1.1
+
+- Covers API v2 documentation version 2.1.25.
+- New: DeepSeek as an AI Visibility engine: `engines=deepseek` on the answer endpoints, DeepSeek's answers with the `engine.id` `deepseek`, and `prompt.sources.deepseek` in the tracker list.
 
 ## What's new in 2.1.0
 

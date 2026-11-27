@@ -489,7 +489,7 @@ List individual trackers. Trackers in groups hidden from the token's user in the
       "prompt": {
         "text": "What are the best CRM tools for small businesses?",
         "type": "comparative", "country_code": "US", "runs_per_day": 1,
-        "sources": { "chatgpt": true, "gemini": true, "perplexity": true, "claude": false, "grok": false }
+        "sources": { "chatgpt": true, "gemini": true, "perplexity": true, "claude": false, "grok": false, "deepseek": true }
       }
     }
   ]
@@ -504,7 +504,7 @@ List individual trackers. Trackers in groups hidden from the token's user in the
   - `sources`: `web`, `twitter`, `facebook`, `meta_ads`, `youtube`, `instagram`, `reddit`, `tiktok`, `bluesky`, `linkedin`, `pinterest`, `telegram`, `threads`, `podcasts` (booleans);
   - `restrictions`: `site_search` (up to 10 sites), `language_code`, `country_code`, `subreddit` (`r/name`, comma-separated).
 - `profile` holds `id` (the platform's ID), `type` (`twitter`, `facebook`, `instagram`, `youtube`, `linkedin`, `tiktok`, `pinterest`, `telegram`, `threads`, `bluesky`, `reddit`, `googleMyBusiness`, `reviewTrackers`, `rss`, `appstore`, `googleplay`), `name`, `url`, `is_authorized`, `allow_publishing`, and `options`: `sentiment_emotion_analysis`, `ignore_comments` (Facebook, Instagram, YouTube, LinkedIn, TikTok, Reddit), `ignore_replies` (X/Twitter, Bluesky), `ignore_tagged_posts_comments` and `track_meta_ads` (Facebook).
-- `prompt` holds `text`, `type` (`informational`, `instructional`, `comparative`, `transactional`, `other`), `country_code`, `runs_per_day` (1, 2 or 4) and `sources` (`chatgpt`, `gemini`, `google_ai_overview`, `google_ai_mode`, `copilot`, `perplexity`, `claude`, `grok`): whether the prompt is asked on each engine.
+- `prompt` holds `text`, `type` (`informational`, `instructional`, `comparative`, `transactional`, `other`), `country_code`, `runs_per_day` (1, 2 or 4) and `sources` (`chatgpt`, `gemini`, `google_ai_overview`, `google_ai_mode`, `copilot`, `perplexity`, `claude`, `grok`, `deepseek`): whether the prompt is asked on each engine.
 - A missing field and an empty string both mean no value.
 
 <a name="account-usage"></a>

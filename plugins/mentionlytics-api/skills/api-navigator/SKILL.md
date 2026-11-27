@@ -5,7 +5,7 @@ description: Query and manage a Mentionlytics account through the Mentionlytics 
 
 # Mentionlytics API Navigator
 
-Operational guide for the Mentionlytics API v2 (documentation version 2.1.24): reading mentions, analytics and AI Visibility answers, clustering mentions into topics, and managing trackers and tracker groups.
+Operational guide for the Mentionlytics API v2 (documentation version 2.1.25): reading mentions, analytics and AI Visibility answers, clustering mentions into topics, and managing trackers and tracker groups.
 
 ## Base Configuration
 
