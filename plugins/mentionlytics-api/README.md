@@ -6,7 +6,7 @@ Teach Claude how to work with the [Mentionlytics API](https://www.mentionlytics.
 
 | Skill | Purpose |
 | :--- | :--- |
-| `api-navigator` | Operational guide for the Mentionlytics API v2 (documentation version 2.1.28): endpoint routing, parameters and response fields, AI Visibility answers and citations, topics clustering, tracker and tracker group writes, channel and category tokens, token refresh, rate limits, caching and errors. |
+| `api-navigator` | Operational guide for the Mentionlytics API v2 (documentation version 2.1.29): endpoint routing, parameters and response fields, AI Visibility answers and citations, topics clustering, tracker and tracker group writes, channel and category tokens, token refresh, rate limits, caching and errors. |
 
 ## Setup
 
@@ -55,6 +55,11 @@ skills/api-navigator/
     ├── channels-categories.md      # Channel IDs and category tokens
     └── auth-rate-limits.md         # Token refresh, rate limits, retries, caching
 ```
+
+## What's new in 2.1.4
+
+- Covers API v2 documentation version 2.1.29.
+- Updated: boolean queries take up to 4,000 characters again. With X among a tracker's sources, a boolean query too long to search X with (over 2,000 characters as an X search, with the tracker's language, country and `ignore_retweets`) answers `422 x_rule_too_long` (`write-endpoints.md`).
 
 ## What's new in 2.1.3
 

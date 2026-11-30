@@ -292,7 +292,7 @@ For Keyword and Location trackers. On create, `main_keyword` and one `sources` c
 | Field | Type | Rules and errors |
 | :--- | :--- | :--- |
 | `main_keyword` | string | 3–99 characters (`422 keyword_too_short` / `keyword_too_long`). Separate alternatives with `\|` to track them in one tracker, such as `acme \| acme corp` (`403 main_keyword_or_not_available` when the plan doesn't include it). `422 keyword_not_allowed`: this keyword can't be tracked; contact support |
-| `boolean_query` | string, up to 2000 | See below |
+| `boolean_query` | string, up to 4000 | See below |
 | `custom_hashtag_search` | string | One hashtag, such as `#acme`, searched for on hashtag-based sources instead of the main keyword. Anything else is a `400` |
 | `included_keywords` | string, up to 4000 | Comma-separated keywords that must also appear: all of them, unless `options.included_keywords_or` is `true`. `422 keyword_not_allowed` |
 | `excluded_keywords` | string, up to 4000 | Comma-separated keywords that disqualify a mention |
@@ -308,6 +308,7 @@ For Keyword and Location trackers. On create, `main_keyword` and one `sources` c
   - `403 boolean_query_not_available`: the plan doesn't include boolean queries.
   - `422 boolean_query_invalid`: the query isn't valid; the message says why.
   - `422 boolean_query_too_broad`: the query would match too many mentions; narrow it with `AND` or more specific phrases.
+  - `422 x_rule_too_long`: X is one of the tracker's sources, and the query is too long to search X with: as an X search, together with the tracker's language, country and `ignore_retweets`, it's over 2,000 characters. Shorten the query, or turn X off. An update is checked only when it changes the query, turns X on, or changes the language, the country or `ignore_retweets`, so a tracker saved before stays editable.
   - `422 boolean_main_keywords_required`: the tracker has a boolean query but no main keyword was given.
   - `422 boolean_main_keywords_limit`: more than 5 main keyword terms.
   - `422 boolean_main_keywords_unknown`: a main keyword term isn't part of the query; the message lists the ones that are.
@@ -339,7 +340,7 @@ Reads return the channel-specific options only while their channels are on, such
 | Source | Notes |
 | :--- | :--- |
 | `web` | Web, news and blogs |
-| `twitter` | X. `403 source_not_available` when the plan doesn't include it |
+| `twitter` | X. `403 source_not_available` when the plan doesn't include it. `422 x_rule_too_long` when the tracker's `boolean_query` is too long to search X with (see Boolean queries) |
 | `facebook` | |
 | `meta_ads` | Meta ads (Facebook and Instagram), for Keyword trackers. `403 source_not_available`. A Facebook profile tracker uses `profile.options.track_meta_ads` instead |
 | `youtube` | |
@@ -394,7 +395,7 @@ Every error is `{ "status": ..., "error": "...", "message": "..." }`, except a `
 | `403` | `access_denied`, `account_blocked`, `apiV2_not_available`, `account_inactive` | The account or user can't use the API | Don't retry |
 | `404` | `tracker_not_found`, `tracker_group_not_found` | It doesn't exist or isn't accessible | Check the ID with the list endpoints |
 | `409` | `location_changed` | A Location tracker was changed by another request at the same time, so the rest of this request wasn't saved | Retry the same request to finish it |
-| `422` | `keyword_too_short`, `keyword_too_long`, `keyword_not_allowed`, `main_keyword_required`, `boolean_query_invalid`, `boolean_query_too_broad`, `boolean_main_keywords_required`, `boolean_main_keywords_limit`, `boolean_main_keywords_unknown`, `daily_mention_limit_invalid`, `subreddit_limit`, `source_not_authorized` | A keyword setting can't be applied (see [Keyword settings](#keyword)) | Fix the setting; for `keyword_not_allowed`, contact support |
+| `422` | `keyword_too_short`, `keyword_too_long`, `keyword_not_allowed`, `main_keyword_required`, `boolean_query_invalid`, `boolean_query_too_broad`, `x_rule_too_long`, `boolean_main_keywords_required`, `boolean_main_keywords_limit`, `boolean_main_keywords_unknown`, `daily_mention_limit_invalid`, `subreddit_limit`, `source_not_authorized` | A keyword setting can't be applied (see [Keyword settings](#keyword)) | Fix the setting; for `keyword_not_allowed`, contact support |
 | `422` | `keyword_not_applicable`, `profile_not_applicable`, `profile_option_not_applicable`, `meta_ads_not_applicable` | The setting doesn't apply to this kind of tracker or profile | Send the settings of the tracker's kind |
 | `422` | `existing_mentions_not_applicable`, `keyword_edit_allowance_missing` | `existing_mentions: delete` without a keyword change, or the mentions can't be reset right now | Send a keyword change with it, or keep the mentions; contact support for the second |
 | `422` | `location_deactivated` | The Location tracker was switched off with the account's location subscription | Don't retry; it can't be resumed through the API |
